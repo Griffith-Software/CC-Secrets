@@ -1,0 +1,33 @@
+{
+  "name": "cc-secrets",
+  "displayName": "CC Secrets",
+  "version": "1.0.0",
+  "description": "Secrets for Claude Code: API keys and passwords encrypted on your Windows computer, typed in a window instead of the chat, and given to the commands Claude runs as environment variables, at three scopes (one chat, each project, every chat), managed with /secrets.",
+  "author": {
+    "name": "Griffith Software"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "types": "./types/index.d.ts",
+  "keywords": [
+    "secrets",
+    "api-keys",
+    "environment-variables",
+    "credentials",
+    "session-start"
+  ],
+  "userConfig": {
+    "node_path": {
+      "type": "string",
+      "title": "Node.js Path",
+      "description": "Full path to node.exe, or the folder it's in. Leave empty to use the node on PATH.",
+      "required": false
+    },
+    "auto_load": {
+      "type": "boolean",
+      "title": "Load secrets into every command",
+      "description": "Off (the default): Claude passes only the commands that need secrets through CC Secrets. On: every Bash and PowerShell command runs through CC Secrets and gets them. Each command then runs in a shell of its own, and your permission rules see the CC Secrets command line rather than your own.",
+      "default": false,
+      "required": false
+    }
+  }
+}

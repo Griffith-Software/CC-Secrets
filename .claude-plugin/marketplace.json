@@ -1,0 +1,15 @@
+{
+  "name": "cc-secrets",
+  "owner": {
+    "name": "Griffith Software"
+  },
+  "description": "Griffith Software's CC Secrets plugin for Claude Code.",
+  "plugins": [
+    {
+      "name": "cc-secrets",
+      "source": "./",
+      "description": "Secrets for Claude Code: API keys and passwords encrypted on your Windows computer, typed in a window instead of the chat, and given to the commands Claude runs as environment variables, at three scopes (one chat, each project, every chat), managed with /secrets.",
+      "version": "1.0.0"
+    }
+  ]
+}

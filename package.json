@@ -1,0 +1,14 @@
+{
+  "name": "cc-secrets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CC Secrets: a Claude Code plugin that keeps API keys and passwords encrypted and out of the chat.",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "package": "node tools/package.js"
+  }
+}
