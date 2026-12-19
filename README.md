@@ -4,6 +4,8 @@ Secrets for Claude Code. API keys, tokens and passwords are encrypted on your co
 instead of the chat, and given to the commands Claude runs as environment variables. Claude works with the names;
 it is not shown the values.
 
+**Product page:** [griffith.software/CCSecrets](https://griffith.software/CCSecrets)
+
 Version 1.0.0. Windows only.
 
 ## What It Does
