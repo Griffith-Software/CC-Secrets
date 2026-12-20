@@ -24,6 +24,15 @@ test('plugin.json names the plugin and declares its two options', () => {
   }
 });
 
+test('the directory listing fields are in plugin.json only, and the icon is there', () => {
+  const manifest = readJson('.claude-plugin/plugin.json');
+  assert.ok(fs.existsSync(path.join(PLUGIN, manifest.icon)));
+  const links = ['homepage', 'repository', 'documentationUrl', 'supportUrl', 'privacyPolicyUrl', 'termsOfServiceUrl'];
+  for (const key of links) assert.match(manifest[key], /^https:\/\//, key);
+  const entry = readJson('.claude-plugin/marketplace.json').plugins[0];
+  for (const key of ['icon', ...links]) assert.equal(entry[key], undefined, key);
+});
+
 test('marketplace.json points at this folder with the same version', () => {
   const market = readJson('.claude-plugin/marketplace.json');
   const entry = market.plugins.find((p) => p.name === 'cc-secrets');

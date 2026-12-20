@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const desktop = require('../scripts/lib/desktop');
-const { world, desktopChat, SESSION } = require('./helpers');
+const { world, desktopChat, where, cli, save, hook, canKeepKey, PLUGIN, SESSION, SESSION_START, PROMPT_CHECK, POST_TOOL } = require('./helpers');
 
 // The variables the desktop app sets for the Claude Code it starts.
 function appEnv(w, local = 'local_1') {
@@ -66,29 +66,64 @@ test('inside the app, a chat with no record anywhere still gets the warning', (t
   assert.match(desktop.lookup(SESSION, { env }).warning, /couldn't find the desktop app's record/);
 });
 
-test('a transcript is read once: later looks read only what was added', (t) => {
+test('outside the app, the name a hook is given is saved for the panel and the command line', (t) => {
   const w = world(t);
-  const { transcriptTitle } = require('../scripts/lib/where');
+  const title = () => JSON.parse(cli(w, ['list', '--json']).out).chatTitle;
+  assert.equal(title(), null);
+  hook(SESSION_START, w, { session_id: SESSION, cwd: w.root, session_title: 'First Name' });
+  assert.equal(title(), 'First Name');
+  assert.match(cli(w, ['list', '--no-snapshot']).out, /^this chat \(First Name\):/);
+  // Renamed in the chat: picked up before the next message.
+  hook(PROMPT_CHECK, w, { session_id: SESSION, cwd: w.root, session_title: 'Second  Name' });
+  assert.equal(title(), 'Second Name');
+  // Other hooks aren't given the name, and don't lose it.
+  hook(POST_TOOL, w, { session_id: SESSION, cwd: w.root, tool_name: 'Read', tool_response: 'x' });
+  assert.equal(title(), 'Second Name');
+  // Another chat doesn't get it.
+  assert.equal(JSON.parse(cli(w, ['list', '--json'], { session: '99999999-2222-3333-4444-555555555555' }).out).chatTitle, null);
+});
+
+test("the desktop app's name for a chat comes before the one a hook is given", (t) => {
+  const w = world(t);
+  desktopChat(w, { title: 'In the App' });
+  assert.equal(where(w, { sessionTitle: 'From a Hook' }).chatTitle, 'In the App');
+});
+
+test("the chat's transcript is never opened", (t) => {
+  const w = world(t);
   const file = path.join(w.base, 'chat.jsonl');
-  const line = (o) => `${JSON.stringify(o)}
-`;
-  fs.writeFileSync(file, line({ type: 'user', text: 'x'.repeat(3000) }) + line({ type: 'custom-title', customTitle: 'First Name' }));
-  const first = transcriptTitle(file);
-  assert.equal(first.title, 'First Name');
-  assert.equal(first.offset, fs.statSync(file).size);
-  fs.appendFileSync(file, line({ type: 'user', text: 'more' }));
-  const second = transcriptTitle(file, first);
-  assert.equal(second.title, 'First Name', 'kept from the last look');
-  fs.appendFileSync(file, line({ type: 'custom-title', customTitle: 'Second Name' }));
-  assert.equal(transcriptTitle(file, second).title, 'Second Name');
-  // A file that got shorter (replaced) is read again from the start.
-  fs.writeFileSync(file, line({ type: 'custom-title', customTitle: 'New' }));
-  assert.equal(transcriptTitle(file, { file, offset: 999999, title: 'Old' }).title, 'New');
+  fs.writeFileSync(file, `${JSON.stringify({ type: 'custom-title', customTitle: 'In the Transcript' })}\n`);
+  for (const script of [SESSION_START, PROMPT_CHECK]) hook(script, w, { session_id: SESSION, cwd: w.root, transcript_path: file });
+  assert.equal(JSON.parse(cli(w, ['list', '--json']).out).chatTitle, null);
+  for (const dir of ['scripts', 'scripts/lib', 'hooks']) {
+    for (const name of fs.readdirSync(path.join(PLUGIN, dir)).filter((n) => /\.(js|tsx|json)$/.test(n))) {
+      assert.doesNotMatch(fs.readFileSync(path.join(PLUGIN, dir, name), 'utf8'), /transcript_?path|\.jsonl/i, name);
+    }
+  }
+});
+
+test('a name version 1.0.0 saved is kept', (t) => {
+  const w = world(t);
+  const file = path.join(w.home, '.sessions', `${SESSION}.cache.json`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ transcript: { file: 'C:/x/chat.jsonl', offset: 12, title: 'Old Name' } }));
+  assert.equal(where(w).chatTitle, 'Old Name');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { title: 'Old Name' });
+  assert.equal(where(w).chatTitle, 'Old Name');
+});
+
+test('saved secrets stay with their chat when its name changes', { skip: !canKeepKey }, (t) => {
+  const w = world(t);
+  save(w, 'DEMO_API_KEY', 'made-up-value-abc123', 'chat');
+  for (const name of [undefined, 'One Name', 'Another Name']) {
+    const out = hook(SESSION_START, w, { session_id: SESSION, cwd: w.root, session_title: name });
+    assert.match(out.systemMessage, /1 secret available/);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(w.home, 'chats')), [`${SESSION}.json`]);
 });
 
 test('the desktop record found once is looked up directly next time', (t) => {
   const w = world(t);
-  const { where } = require('./helpers');
   desktopChat(w, { title: 'Billing work', group: 'cg-apps' });
   assert.equal(where(w).chatTitle, 'Billing work');
   const cache = JSON.parse(fs.readFileSync(path.join(w.home, '.sessions', `${SESSION}.cache.json`), 'utf8'));

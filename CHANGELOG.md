@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1
+
+- The chat's transcript is no longer opened to find the chat's name. Outside the desktop app, the name you gave the chat
+  comes from Claude Code itself.
+- The panel and the value window now show that name too. Before, outside the desktop app, they showed only "This Chat".
+- The plugin's details now include links to its source, support, privacy and terms, and its icon.
+- The button under Add a Secret reads "Add" instead of "add".
+- README: examples, support, and a fuller explanation of "Load secrets into every command".
+
 ## 1.0.0
 
 First public release.

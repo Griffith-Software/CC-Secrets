@@ -6,7 +6,7 @@ it is not shown the values.
 
 **Product page:** [griffith.software/CCSecrets](https://griffith.software/CCSecrets)
 
-Version 1.0.0. Windows only.
+Version 1.0.1. Windows only.
 
 ## What It Does
 
@@ -50,6 +50,57 @@ Ask Claude in your own words:
 - "What secrets does this chat have?"
 
 Or type `/secrets` to open the panel.
+
+## Examples
+
+Each example shows what to ask, the command Claude runs, and what comes back. `secrets.js` stands for the full command
+line Claude is given at chat start. The names are made up.
+
+**1. Make a password and use it without anyone seeing it.** "Make a password called DEMO_PASSWORD and check that a
+command can use it."
+
+```
+secrets.js generate DEMO_PASSWORD
+secrets.js run --shell bash -- 'echo "${#DEMO_PASSWORD} characters: $DEMO_PASSWORD"'
+```
+
+```
+Made a new 32-character password and saved it as DEMO_PASSWORD in project "My App" (folder). Its value was not shown.
+32 characters: [DEMO_PASSWORD]
+```
+
+**2. Bring in a .env file.** "Bring this .env file into CC Secrets." Here the file sets `STRIPE_API_KEY` and
+`MAIL_TOKEN`. The file itself is left as it is.
+
+```
+secrets.js import .env
+```
+
+```
+Saved STRIPE_API_KEY in project "My App" (folder).
+Saved MAIL_TOKEN in project "My App" (folder).
+```
+
+**3. Answer a program that asks for a password.** "Run the script that stops for a password, using DEMO_PASSWORD."
+The value goes to the program's standard input.
+
+```
+secrets.js run --shell bash --input DEMO_PASSWORD -- 'read -r typed; echo "got $typed"'
+```
+
+```
+got [DEMO_PASSWORD]
+```
+
+**4. Use a secret in every chat.** "Make MAIL_TOKEN global."
+
+```
+secrets.js move MAIL_TOKEN --to global
+```
+
+```
+Moved MAIL_TOKEN from project "My App" (folder) to global.
+```
 
 ## The CC Secrets Panel
 
@@ -107,10 +158,12 @@ Names are environment variable names: letters, digits and underscores. Names the
 Set with `claude plugin configure cc-secrets@cc-secrets`.
 
 - **Node.js path:** where `node` is, if it isn't on your PATH.
-- **Load secrets into every command:** off by default. When on, every Bash and PowerShell command Claude runs is
-  passed through `run`, so it gets the secrets and its output is masked. Your permission rules see the wrapped command
-  (in PowerShell the command itself is in base64), and each command runs in a shell of its own, so a `cd` or a
-  variable doesn't carry over to the next one.
+- **Load secrets into every command:** off by default. When on, and the chat has secrets, a hook rewrites every Bash
+  and PowerShell command before it runs so that it goes through `run`, gets the secrets and has its output masked.
+  - Your permission rules are checked against the rewritten command, which starts with `node` and `secrets.js`, not
+    against the command Claude wrote. A rule that allows, asks about or blocks `npm publish`, say, no longer matches it.
+  - In Bash the original command is readable inside the rewritten one. In PowerShell it is in base64.
+  - Each command runs in a shell of its own, so a `cd` or a variable doesn't carry over to the next one.
 
 ## Install
 
@@ -162,10 +215,13 @@ claude plugin install cc-secrets@cc-secrets --config "node_path=C:/path/to/node-
 
 ## What It Reads and Changes
 
-- Reads and writes `~/.claude/cc-secrets/` (the secrets, the protected key, and two small records per
-  chat: which names Claude was last told, and where the chat's name was found).
+- Reads and writes `~/.claude/cc-secrets/` (the secrets, the protected key, and two small records per chat: which
+  secret names Claude was last told, and the chat's name with the place the desktop app keeps its record).
 - Reads the desktop app's own files to find a chat's name and sidebar group. It doesn't change them.
-- Reads the chat's transcript file for the chat's name when the desktop app doesn't give one.
+- Uses the name Claude Code gives its hooks when the desktop app has none and you've named the chat. It doesn't open
+  the chat's transcript.
+- Checks what each tool returns, so it can mask values in it. None of that is saved.
+- Reads a .env file only when it's asked to import one.
 - Opens windows on your screen for typing and showing values. Copy in the Show Value window puts the value on the
   clipboard and clears it 30 seconds later.
 - Makes no network connections.
@@ -183,6 +239,11 @@ claude plugin install cc-secrets@cc-secrets --config "node_path=C:/path/to/node-
   those secrets are removed, so a new key never hides that they are lost.
 - The secrets stay on this computer. There is no sync, and a store copied to another computer can't be opened
   there.
+
+## Support
+
+For questions, problems and security reports, use [griffith.software/feedback](https://griffith.software/feedback).
+Leave the value of any secret out of your message.
 
 ## Development
 

@@ -49,10 +49,11 @@ function cleanName(name) {
   return typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() || null : null;
 }
 
-// What was found about a chat last time, so the hooks before each message
-// don't search again: { record: the desktop app's record file, transcript:
-// { file, offset, title } }. Kept beside the record of what Claude was told,
-// and pruned with it.
+// What is known about a chat from last time: { record: the desktop app's
+// record file, so the hooks before each message don't search again, title: the
+// name Claude Code last gave a hook, for the panel and the command line, which
+// aren't given it }. Kept beside the record of what Claude was told, and pruned
+// with it. Version 1.0.0 kept a name as { transcript: { title } }.
 function cacheFile(home, sessionId) {
   return path.join(home, '.sessions', `${sessionId}.cache.json`);
 }
@@ -75,56 +76,6 @@ function writeCache(home, sessionId, data) {
   }
 }
 
-const TITLE_MARK = Buffer.from('"type":"custom-title"');
-const CHUNK = 1 << 20;
-
-// The newest name Claude Code recorded in the chat's transcript, if any. A
-// transcript only grows, so only what was added since last time is read:
-// `seen` is { file, offset, title } from the last call, and the result is
-// the same shape for the next one.
-function transcriptTitle(file, seen = {}) {
-  if (!file) return { file, offset: 0, title: null };
-  let fd;
-  try {
-    fd = fs.openSync(file, 'r');
-  } catch {
-    return { file, offset: 0, title: null };
-  }
-  try {
-    const size = fs.fstatSync(fd).size;
-    const resume = seen.file === file && Number.isInteger(seen.offset) && seen.offset <= size;
-    let title = resume ? seen.title || null : null;
-    const titleIn = (line) => {
-      if (!line.includes(TITLE_MARK)) return null;
-      try {
-        return cleanName(JSON.parse(line.toString('utf8')).customTitle);
-      } catch {
-        return null; // not a whole record
-      }
-    };
-    let carry = Buffer.alloc(0);
-    const buf = Buffer.alloc(CHUNK);
-    let at = resume ? seen.offset : 0;
-    while (at < size) {
-      const got = fs.readSync(fd, buf, 0, Math.min(CHUNK, size - at), at);
-      if (!got) break;
-      at += got;
-      const data = Buffer.concat([carry, buf.subarray(0, got)]);
-      let lineStart = 0;
-      for (let nl = data.indexOf(10); nl !== -1; nl = data.indexOf(10, lineStart)) {
-        title = titleIn(data.subarray(lineStart, nl)) || title;
-        lineStart = nl + 1;
-      }
-      carry = Buffer.from(data.subarray(lineStart));
-    }
-    // A last line still being written counts now, and is read again next
-    // time, when it is whole.
-    return { file, offset: at - carry.length, title: titleIn(carry) || title };
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
 // A file name that is safe on every system, from an ID that may hold anything.
 function safeId(id) {
   const text = String(id);
@@ -140,7 +91,7 @@ function folderId(dir) {
 
 // { sessionId, cwd, home, project: { kind, id, name }, chatTitle, warnings,
 //   scopes: [{ scope, label, file }] } with scopes most specific first.
-function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, transcriptPath, env = process.env } = {}) {
+function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, env = process.env } = {}) {
   if (sessionId) checkSessionId(sessionId);
   const where = {
     sessionId: sessionId || null,
@@ -152,7 +103,9 @@ function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, transcri
     scopes: [],
   };
   const cache = sessionId ? readCache(where.home, sessionId) : {};
-  const next = { ...cache };
+  const { transcript: old, ...next } = cache;
+  const title = cleanName(sessionTitle) || cleanName(cache.title) || cleanName(old && old.title);
+  if (title) next.title = title;
   const info = sessionId ? desktop.lookup(sessionId, { env, hint: typeof cache.record === 'string' ? cache.record : undefined }) : null;
   if (info) {
     next.record = info.recordFile || undefined;
@@ -163,11 +116,7 @@ function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, transcri
     info && info.group
       ? { kind: 'group', id: info.group.id, name: cleanName(info.group.name) || 'Unnamed group' }
       : { kind: 'folder', id: where.cwd, name: path.basename(where.cwd) || where.cwd };
-  if (sessionId && !where.chatTitle) where.chatTitle = cleanName(sessionTitle);
-  if (sessionId && !where.chatTitle && transcriptPath) {
-    next.transcript = transcriptTitle(transcriptPath, cache.transcript || {});
-    where.chatTitle = next.transcript.title;
-  }
+  if (sessionId && !where.chatTitle) where.chatTitle = title;
   if (sessionId && JSON.stringify(next) !== JSON.stringify(cache)) writeCache(where.home, sessionId, next);
 
   if (sessionId) {
@@ -194,4 +143,4 @@ function resolve({ sessionId = null, cwd = process.cwd(), sessionTitle, transcri
   return where;
 }
 
-module.exports = { SecretsError, ON_WINDOWS, WINDOWS_ONLY, checkSessionId, claudeDir, homeDir, resolve, transcriptTitle };
+module.exports = { SecretsError, ON_WINDOWS, WINDOWS_ONLY, checkSessionId, claudeDir, homeDir, resolve };

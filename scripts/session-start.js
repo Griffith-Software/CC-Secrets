@@ -26,7 +26,6 @@ function whereFor(input, env) {
     sessionId: input.session_id || null,
     cwd: env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
     sessionTitle: input.session_title,
-    transcriptPath: input.transcript_path,
     env,
   });
 }

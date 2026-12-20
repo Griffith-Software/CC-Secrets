@@ -300,7 +300,7 @@ export const register: Register = (on, options) => {
             key={`new-name-${round}`}
             label="Name"
             placeholder="STRIPE_API_KEY"
-            submitLabel="add"
+            submitLabel="Add"
             onSubmit={value => void ask($, options, value, 'project')}
           />
           <Text dimColor>Type a name and press Enter. A window opens for the value and for where to save it.</Text>
